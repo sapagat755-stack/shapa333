@@ -1,0 +1,36 @@
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ASSETS_DIR = BASE_DIR / "assets"
+IMAGES_DIR = ASSETS_DIR / "images"
+SOUNDS_DIR = ASSETS_DIR / "sounds"
+FONTS_DIR = ASSETS_DIR / "fonts"
+HIGHSCORE_FILE = BASE_DIR / "highscore.json"
+
+WINDOW_WIDTH = 1000
+WINDOW_HEIGHT = 700
+FPS = 60
+GAME_TITLE = "Procedural Skeleton"
+
+# Цвета
+BG_COLOR = (12, 13, 18)
+PANEL_COLOR = (24, 27, 36)
+TEXT_COLOR = (240, 244, 248)
+MUTED_TEXT_COLOR = (155, 165, 180)
+ACCENT_COLOR = (110, 231, 183)
+DANGER_COLOR = (248, 113, 113)
+BONE_COLOR = (238, 242, 246)
+JOINT_COLOR = (148, 163, 184)
+
+# Параметры скелета (процедурная цепь + лапы)
+NUM_VERTEBRAE = 22
+SEGMENT_LENGTH = 16.0
+HEAD_FOLLOW_SPEED = 420.0
+INITIAL_HP = 5
+HEAD_HITBOX_RADIUS = 16
+
+# Баланс сложности
+BASE_SPAWN_INTERVAL = 1.4
+MIN_SPAWN_INTERVAL = 0.45
+DIFFICULTY_STEP_POINTS = 50
+SPEED_SCALE_PER_LEVEL = 0.12
