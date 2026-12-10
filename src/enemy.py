@@ -1,86 +1,87 @@
 import math
-import random
 import pygame
-from settings import ACCENT_COLOR, DANGER_COLOR, WINDOW_HEIGHT, WINDOW_WIDTH
+from src.settings import (
+    COLOR_DANGER,
+    COLOR_ENEMY,
+    ENEMY_ALERT_SPEED,
+    ENEMY_ALERT_TIME,
+    ENEMY_SPEED,
+)
 
 
-class PickupOrb(pygame.sprite.Sprite):
-    def __init__(self, value: int = 10) -> None:
+class Enemy(pygame.sprite.Sprite):
+    def __init__(self, waypoints: list[tuple[int, int]]) -> None:
         super().__init__()
-        self.value = value
-        self.radius = 11
-        self.image = pygame.Surface((self.radius * 2 + 6, self.radius * 2 + 6), pygame.SRCALPHA)
-        pygame.draw.circle(
-            self.image,
-            ACCENT_COLOR,
-            (self.radius + 3, self.radius + 3),
-            self.radius,
-        )
-        pygame.draw.circle(
-            self.image,
-            (220, 252, 231),
-            (self.radius + 3, self.radius + 3),
-            4,
-        )
-        margin = 60
-        self.rect = self.image.get_rect(
-            center=(
-                random.randint(margin, WINDOW_WIDTH - margin),
-                random.randint(margin + 50, WINDOW_HEIGHT - margin),
-            )
-        )
-        self.pulse_phase = random.uniform(0.0, math.tau)
+        self.radius = 16
+        size = self.radius * 2 + 4
+        self.image = pygame.Surface((size, size), pygame.SRCALPHA)
+        center = size // 2
+        pygame.draw.circle(self.image, COLOR_ENEMY, (center, center), self.radius)
+        pygame.draw.circle(self.image, (255, 220, 220), (center, center), 5)
 
-    def update(self, dt: float) -> None:
-        self.pulse_phase = (self.pulse_phase + dt * 4.0) % math.tau
+        self.waypoints = waypoints
+        self.wp_index = 0
+        start_x, start_y = waypoints[0]
+        self.rect = self.image.get_rect(center=(start_x, start_y))
+        self.pos_x = float(self.rect.centerx)
+        self.pos_y = float(self.rect.centery)
 
+        self.alert_timer = 0.0
+        self.target_pos: tuple[float, float] | None = None
 
-class HazardOrb(pygame.sprite.Sprite):
-    def __init__(self, speed_scale: float = 1.0) -> None:
-        super().__init__()
-        self.radius = 14
-        self.image = pygame.Surface((self.radius * 2 + 6, self.radius * 2 + 6), pygame.SRCALPHA)
-        pygame.draw.circle(
-            self.image,
-            DANGER_COLOR,
-            (self.radius + 3, self.radius + 3),
-            self.radius,
-        )
-        pygame.draw.circle(
-            self.image,
-            (127, 29, 29),
-            (self.radius + 3, self.radius + 3),
-            6,
-        )
+    def hear_echo(self, echo_x: float, echo_y: float, echo_radius: float) -> None:
+        dist = math.hypot(echo_x - self.pos_x, echo_y - self.pos_y)
+        if dist <= echo_radius + 45.0:
+            self.alert_timer = ENEMY_ALERT_TIME
+            self.target_pos = (echo_x, echo_y)
 
-        edge = random.choice(["top", "bottom", "left", "right"])
-        if edge == "top":
-            pos = pygame.Vector2(random.uniform(40, WINDOW_WIDTH - 40), -20)
-        elif edge == "bottom":
-            pos = pygame.Vector2(random.uniform(40, WINDOW_WIDTH - 40), WINDOW_HEIGHT + 20)
-        elif edge == "left":
-            pos = pygame.Vector2(-20, random.uniform(68, WINDOW_HEIGHT - 40))
+    def update(self, dt: float, walls: list[pygame.Rect]) -> None:
+        if self.alert_timer > 0.0:
+            self.alert_timer = max(0.0, self.alert_timer - dt)
+            if self.alert_timer == 0.0:
+                self.target_pos = None
+
+        if self.target_pos is not None:
+            goal_x, goal_y = self.target_pos
+            speed = ENEMY_ALERT_SPEED
         else:
-            pos = pygame.Vector2(WINDOW_WIDTH + 20, random.uniform(68, WINDOW_HEIGHT - 40))
+            goal_x, goal_y = self.waypoints[self.wp_index]
+            speed = ENEMY_SPEED
 
-        target = pygame.Vector2(
-            random.uniform(120, WINDOW_WIDTH - 120),
-            random.uniform(120, WINDOW_HEIGHT - 120),
-        )
-        direction = target - pos
-        if direction.length_squared() == 0:
-            direction = pygame.Vector2(1, 0)
-        self.velocity = direction.normalize() * random.uniform(110.0, 190.0) * speed_scale
-        self.pos = pos
-        self.rect = self.image.get_rect(center=(int(self.pos.x), int(self.pos.y)))
+        dx = goal_x - self.pos_x
+        dy = goal_y - self.pos_y
+        dist = math.hypot(dx, dy)
 
-    def update(self, dt: float) -> None:
-        self.pos += self.velocity * dt
-        self.rect.center = (int(self.pos.x), int(self.pos.y))
-        if (
-            self.pos.x < -80
-            or self.pos.x > WINDOW_WIDTH + 80
-            or self.pos.y < -80
-            or self.pos.y > WINDOW_HEIGHT + 80
-        ):
-            self.kill()
+        if dist < 6.0:
+            if self.target_pos is not None:
+                self.target_pos = None
+            else:
+                self.wp_index = (self.wp_index + 1) % len(self.waypoints)
+            return
+
+        vx = (dx / dist) * speed
+        vy = (dy / dist) * speed
+
+        self.pos_x += vx * dt
+        self.rect.centerx = round(self.pos_x)
+        for wall in walls:
+            if self.rect.colliderect(wall):
+                if vx > 0.0:
+                    self.rect.right = wall.left
+                elif vx < 0.0:
+                    self.rect.left = wall.right
+                self.pos_x = float(self.rect.centerx)
+
+        self.pos_y += vy * dt
+        self.rect.centery = round(self.pos_y)
+        for wall in walls:
+            if self.rect.colliderect(wall):
+                if vy > 0.0:
+                    self.rect.bottom = wall.top
+                elif vy < 0.0:
+                    self.rect.top = wall.bottom
+                self.pos_y = float(self.rect.centery)
+
+    def draw_alert_ring(self, surface: pygame.Surface) -> None:
+        if self.alert_timer > 0.0:
+            pygame.draw.circle(surface, COLOR_DANGER, self.rect.center, self.radius + 7, 2)

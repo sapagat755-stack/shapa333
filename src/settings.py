@@ -1,36 +1,62 @@
+import json
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = BASE_DIR / "assets"
 IMAGES_DIR = ASSETS_DIR / "images"
 SOUNDS_DIR = ASSETS_DIR / "sounds"
-FONTS_DIR = ASSETS_DIR / "fonts"
 HIGHSCORE_FILE = BASE_DIR / "highscore.json"
 
-WINDOW_WIDTH = 1000
-WINDOW_HEIGHT = 700
+SCREEN_WIDTH = 1280
+SCREEN_HEIGHT = 720
 FPS = 60
-GAME_TITLE = "Procedural Skeleton"
+WINDOW_TITLE = "Echoes in the Dark"
 
-# Цвета
-BG_COLOR = (12, 13, 18)
-PANEL_COLOR = (24, 27, 36)
-TEXT_COLOR = (240, 244, 248)
-MUTED_TEXT_COLOR = (155, 165, 180)
-ACCENT_COLOR = (110, 231, 183)
-DANGER_COLOR = (248, 113, 113)
-BONE_COLOR = (238, 242, 246)
-JOINT_COLOR = (148, 163, 184)
+COLOR_BG = (10, 15, 24)
+COLOR_WALL = (28, 38, 56)
+COLOR_TEXT = (220, 242, 255)
+COLOR_ACCENT = (0, 220, 255)
+COLOR_ECHO = (0, 220, 255)
+COLOR_ENEMY = (235, 64, 52)
+COLOR_CRYSTAL = (255, 195, 65)
+COLOR_DANGER = (255, 95, 95)
 
-# Параметры скелета (процедурная цепь + лапы)
-NUM_VERTEBRAE = 22
-SEGMENT_LENGTH = 16.0
-HEAD_FOLLOW_SPEED = 420.0
-INITIAL_HP = 5
-HEAD_HITBOX_RADIUS = 16
+PLAYER_SPEED = 260.0
+PLAYER_MAX_HP = 100
+ECHO_COOLDOWN_MS = 850
+ECHO_MAX_RADIUS = 230
+ECHO_EXPAND_SPEED = 360.0
+ENEMY_SPEED = 115.0
+ENEMY_ALERT_SPEED = 185.0
+ENEMY_ALERT_TIME = 2.5
+CRYSTAL_POINTS = 100
+SURVIVAL_POINTS_PER_SEC = 10
 
-# Баланс сложности
-BASE_SPAWN_INTERVAL = 1.4
-MIN_SPAWN_INTERVAL = 0.45
-DIFFICULTY_STEP_POINTS = 50
-SPEED_SCALE_PER_LEVEL = 0.12
+
+def load_save_data() -> dict:
+    default_data = {
+        "high_score": 0,
+        "music_volume": 0.4,
+        "sfx_volume": 0.6,
+        "control_mode": "keys",  # "keys" или "mouse"
+    }
+    if not HIGHSCORE_FILE.exists():
+        return default_data
+    try:
+        with HIGHSCORE_FILE.open("r", encoding="utf-8") as file:
+            data = json.load(file)
+            if isinstance(data, dict):
+                merged = default_data.copy()
+                merged.update(data)
+                return merged
+    except (OSError, json.JSONDecodeError):
+        pass
+    return default_data
+
+
+def save_game_data(data: dict) -> None:
+    try:
+        with HIGHSCORE_FILE.open("w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
+    except OSError:
+        pass
